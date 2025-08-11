@@ -169,7 +169,7 @@ model {
      real quest_N_2 = questing_rate_N_2; // Ticks that moulted in spring are allowed to begin questing in the same season according to questing rates. 
      real quest_A_2 = questing_rate_A_2; // Ticks that moulted in spring are allowed to begin questing in the same season according to questing rates. 
 
-     // transition values 
+     // Compute transition values 
      real As_f_death = As_f[t-1]*(tick_death_A_2);
      real As_f_oviposition = (As_f[t-1] - As_f_death)*oviposition;
      
@@ -236,7 +236,7 @@ model {
      real As_q_after_death = As_q[t-1] - As_q_death;
      real As_q_contact = As_q_after_death*scaled_contact_A;
 
-     // make transitions 
+     // Make transitions between life stages 
      E[t] = E[t-1] + E_new - E_death - E_eclosion;  
      
      Ls_u[t] = Ls_u[t-1] + E_eclosion - Ls_u_death - Ls_u_questing; 
@@ -287,6 +287,7 @@ model {
   row_vector[sampling_num_3] As_q_predicted_3;
   row_vector[sampling_num_4] As_q_predicted_4;
 
+  // Collected ticks were assumed to represent 6% of the total questing tick population and covered an area of 300 m². Therefore, the predicted density was divided by 3.
   Ns_q_predicted_1 = Ns_q_predicted[1, sampling_days_1]*0.06/3;
   As_q_predicted_1 = As_q_predicted[1, sampling_days_1]*0.06/3; 
   Ns_q_predicted_2 = Ns_q_predicted[2, sampling_days_2]*0.06/3;
@@ -307,6 +308,7 @@ model {
   sampled_adult_counts_3 ~ neg_binomial_2(As_q_predicted_3, overdisp_A); 
   sampled_adult_counts_4 ~ neg_binomial_2(As_q_predicted_4, overdisp_A); 
 }
+
 
 
 
