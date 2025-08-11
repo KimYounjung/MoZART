@@ -24,22 +24,22 @@ data {
   int no_egg_per_tick;           // number of eggs per engorged female adult tick  
   
   real tick_death_E;             // baseline egg mortality
-  real tick_death_L_2;           // baseline unfed larva mortality
-  real tick_death_N_2;           // baseline unfed nymph mortality
-  real tick_death_A_2;           // baseline unfed adult mortality
-  real tick_back_death_L_1;      // baseline fed larva mortality
-  real tick_back_death_N_1;      // baseline fed nymph mortality   
-  real tick_back_death_A_1;      // baseline fed adult mortality
+  real tick_death_L_2;           // baseline fed larva mortality
+  real tick_death_N_2;           // baseline fed nymph mortality
+  real tick_death_A_2;           // baseline fed adult mortality
+  real tick_back_death_L_1;      // baseline unfed or questing larva mortality
+  real tick_back_death_N_1;      // baseline unfed or questing nymph mortality   
+  real tick_back_death_A_1;      // baseline unfed or questing adult mortality
   
   real c_rate_L;                 // baseline host contact rate for larvae
   real c_rate_N;                 // baseline host contact rate for nymphs
   real c_rate_A;                 // baseline host contact rate for adults
   
-  real moulting_var;             // gamma distribution variance for the functional relationship of moulting with a given climatic condition
-  real eclosion_var;             // gamma distribution variance for the functional relationship of hatching with a given climatic condition
-  real oviposition_var;          // gamma distribution variance for the functional relationship of egg-laying with a given climatic condition
+  real moulting_var;             // assumed variance of the gamma distribution describing the functional relationship between moulting and a given climatic condition
+  real eclosion_var;             // assumed variance of the gamma distribution describing the functional relationship between egg-hatching and a given climatic condition
+  real oviposition_var;          // assumed variance of the gamma distribution describing the functional relationship between egg-laying and a given climatic condition
 
-  // indicator allowing developmental processes 
+  // Indicator allowing developmental processes (1: allowed, 0: not allowed)
   vector[N] developmental_switch;
   matrix[N,Y1] contact_switch_1;
   matrix[N,Y1] contact_switch_2;
@@ -47,18 +47,18 @@ data {
   matrix[N,Y1] moult_switch_1;
   matrix[N,Y1] moult_switch_2;
 
-  // Questing rates from GAM fit 
+  // Daily questing rates (see Supplementary Methods and Results for details on their estimation)  
   matrix[N,D] env_defined_questing_N;
   matrix[N,D] env_defined_questing_A;
  
-  // Saturation deficit and temperature 
+  // Daily saturation deficit and temperature (smoothed with a Gaussian kernel of 21 days) 
   matrix[N,D] SD;
   matrix[N,D] temp;
 
 }
 
+// Parameters to be estimated 
 parameters {
-  // parameters to be estimated 
   real<lower = 0, upper = 10> overdisp_N;                 // overdispersion parameter 
   real<lower = 0, upper = 10> overdisp_A;                 // overdispersion parameter 
   real<lower = 0, upper = 0.1428571> questing_scaling;    // questing scaling
@@ -95,9 +95,9 @@ model {
     row_vector[N] As_q;
     row_vector[N] As_f;
     
-    // initial population values
-    // the maximum observed number of nymphs was scaled up for each life stage according to the hypothetical ratio reported by Randolph. 
-    // it was assumed that the ratio between unfed, questing, and fed ticks is on average 1 in each life stage. 
+    // Initial population values
+    // The maximum observed number of nymphs was scaled up for each life stage according to the hypothetical ratio reported by Randolph. 
+    // It was assumed that the ratio between unfed, questing, and fed ticks is on average 1 in each life stage. 
     E[1] = 4262500*0.05;             
     Ls_u[1] = 4262500*0.05;
     Ls_q[1] = 4262500*0.05;
@@ -117,7 +117,7 @@ model {
     As_q[1] = 4262500*0.05*0.10*0.20;
     As_f[1] = 4262500*0.05*0.10*0.20*0.5;
     
-    // parameter reparameterisation 
+    // Parameter reparameterisation 
     real scaled_contact_L = c_rate_L*contact_scaling[d];
     real scaled_contact_N = c_rate_N*contact_scaling[d];
     real scaled_contact_A = c_rate_A*contact_scaling[d];
@@ -136,14 +136,14 @@ model {
      real env_defined_eclosion = eclosion_scaling*exp(gamma_lpdf(SD[t, d] | gamma_eclosion_shape, 1/gamma_eclosion_scale))/exp(gamma_lpdf(eclosion_mu | gamma_eclosion_shape, 1/gamma_eclosion_scale)) ;
      real env_defined_oviposition = oviposition_scaling*exp(gamma_lpdf(SD[t, d] | gamma_oviposition_shape, 1/gamma_oviposition_scale))/exp(gamma_lpdf(oviposition_mu | gamma_oviposition_shape, 1/gamma_oviposition_scale)) ;
 
-     real tick_death_L_1 = tick_back_death_L_1*(1 + (Ls_u[t-1] + Ls_q[t-1])/(213125*2));    // daily per capita mortality rate of unfed or questing larvae accounting for population density 
+     real tick_death_L_1 = tick_back_death_L_1*(1 + (Ls_u[t-1] + Ls_q[t-1])/(213125*2));                           // daily per capita mortality rate of unfed or questing larvae accounting for population density 
      real tick_death_N_1 = tick_back_death_N_1*(1 + (sum(Ns_u_1[t-1,] + Ns_u_2[t-1,]) + Ns_q[t-1])/(21312.5*2));   // daily per capita mortality rate of unfed or questing nymphs accounting for population density 
      real tick_death_A_1 = tick_back_death_A_1*(1 + (sum(As_u_1[t-1,] + As_u_2[t-1,]) + As_q[t-1])/(2131.25*2));   // daily per capita mortality rate of unfed or questing nymphs accounting for population density 
     
      real oviposition = developmental_switch[t]*env_defined_oviposition;       // daily per capita oviposition rate 
      real eclosion = developmental_switch[t]*env_defined_eclosion;             // daily per capita eclosion rate 
-     real moult_L = developmental_switch[t]*env_defined_moulting_L;            // daily per capita rate of moulting from larvae to nymphs (obtained for each day as a function of air temperature, Ogden et al. (2004))
-     real moult_N = developmental_switch[t]*env_defined_moulting_N;            // daily per capita rate of moulting from nymphs to adults (obtained for each day as a function of air temperature, Ogden et al. (2004))
+     real moult_L = developmental_switch[t]*env_defined_moulting_L;            // daily per capita rate of moulting from larvae to nymphs 
+     real moult_N = developmental_switch[t]*env_defined_moulting_N;            // daily per capita rate of moulting from nymphs to adults 
      
      real questing_rate_L = questing_scaling*env_defined_questing_N[t, d];     // daily questing rate for larvae
      real questing_rate_N_1 = questing_scaling*env_defined_questing_N[t, d];   // daily questing rate for nymphs that moulted in summer     
@@ -307,5 +307,6 @@ model {
   sampled_adult_counts_3 ~ neg_binomial_2(As_q_predicted_3, overdisp_A); 
   sampled_adult_counts_4 ~ neg_binomial_2(As_q_predicted_4, overdisp_A); 
 }
+
 
 
